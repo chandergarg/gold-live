@@ -78,6 +78,8 @@ body.fslock{overflow:hidden;position:fixed;width:100%}
 #box input{width:100%;font:inherit;font-size:20px;padding:12px;border-radius:12px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);margin:8px 0}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .err{color:var(--er);font-weight:700}
+#xbox{position:absolute;top:6px;z-index:6;pointer-events:none;background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:6px 9px;font-size:12.5px;line-height:1.4;box-shadow:0 4px 14px rgba(0,0,0,.4);display:none;font-variant-numeric:tabular-nums;white-space:nowrap;min-width:150px}
+#xbox.on{display:block}#xbox .r{display:flex;justify-content:space-between;gap:12px}#xbox .r span:first-child{color:var(--mu)}#xbox .r b{font-weight:700}#xbox .o{color:var(--mu);font-size:11.5px;margin:-1px 0 2px}
 </style></head><body>
 <div id="errbar" style="display:none;border:1px solid var(--wa);color:var(--wa);border-radius:12px;padding:8px 10px;font-size:13px;font-weight:600"></div>
 <div class="top"><b>Gold <span id="clk" class="mu" style="font-size:14px;font-weight:500"></span></b><span><span id="live" class="mu" style="font-size:13px;font-weight:700"></span> &nbsp;</span></div>
@@ -96,11 +98,11 @@ body.fslock{overflow:hidden;position:fixed;width:100%}
 <div class="card">
   <h2>Chart of the difference</h2>
   <div class="rg" id="rg"><button data-r="1h">1 hour</button><button data-r="4h">4 hours</button><button data-r="today">Today</button><button data-r="3d">3 days</button><button data-r="1w">1 week</button></div>
-  <div id="cwrap"><div id="ctype" role="group" aria-label="Chart type"><button data-c="line">Line</button><button data-c="area">Area</button><button data-c="candle">Candles</button><button data-c="bar">Bars</button><button data-c="ha" title="Smooth candles (Heikin-Ashi)">Smooth</button></div><div id="ctools"><select id="rsel" aria-label="Time span"><option value="1h">1 hour</option><option value="4h">4 hours</option><option value="today">Today</option><option value="3d">3 days</option><option value="1w">1 week</option></select><button id="zout" title="Zoom out">−</button><button id="zin" title="Zoom in">+</button><button id="zfit" title="Fit all"><span class="lg">Fit all</span><span class="sm">Fit</span></button><button id="znow" title="Jump to now and follow">Now</button><button id="fsb" class="fsb" title="Full screen">⛶ Full</button><button class="exitfs" id="fsx" style="flex:1.3;white-space:nowrap" title="Exit full screen">✕ Exit</button></div><div id="cbox"><div id="chart"></div><div id="llab"></div><div id="pbox"></div></div></div>
+  <div id="cwrap"><div id="ctype" role="group" aria-label="Chart type"><button data-c="line">Line</button><button data-c="area">Area</button><button data-c="candle">Candles</button><button data-c="bar">Bars</button><button data-c="ha" title="Smooth candles (Heikin-Ashi)">Smooth</button></div><div id="ctools"><select id="rsel" aria-label="Time span"><option value="1h">1 hour</option><option value="4h">4 hours</option><option value="today">Today</option><option value="3d">3 days</option><option value="1w">1 week</option></select><button id="zout" title="Zoom out">−</button><button id="zin" title="Zoom in">+</button><button id="zfit" title="Fit all"><span class="lg">Fit all</span><span class="sm">Fit</span></button><button id="znow" title="Jump to now and follow">Now</button><button id="fsb" class="fsb" title="Full screen">⛶ Full</button><button class="exitfs" id="fsx" style="flex:1.3;white-space:nowrap" title="Exit full screen">✕ Exit</button></div><div id="cbox"><div id="chart"></div><div id="llab"></div><div id="pbox"></div><div id="xbox"></div></div></div>
   <div id="lleg" style="font-size:13px;margin-top:6px;line-height:1.4"></div>
   <div class="leg"><span><i style="background:var(--s)"></i>Difference for a SELL</span><span><i style="background:var(--l)"></i>Difference for a BUY</span><span>▲▼ opened · ● closed</span></div>
   <div id="ctnote" class="mu"></div>
-  <div id="det" class="mu">Tap any point on the chart to see the difference there and a hint. Tap a trade mark for its details.</div>
+  <div id="det" class="mu">Touch the chart, hold a moment and slide to read every point (on a computer, just move the mouse). Tap any point for a hint. Tap a trade mark for its details.</div>
 </div>
 
 <div class="card" id="sigc">
@@ -197,6 +199,66 @@ function placeLabs(force){if(!chart||!labEls.length)return;let hgt=0;try{hgt=$('
   const pos={};vis.forEach(o=>pos[o.i]=o.y);
   labEls.forEach((d,i)=>{if(pos[i]==null)d.style.display='none';else{d.style.display='';d.style.top=Math.round(pos[i])+'px'}})}
 function labLoop(){try{placeLabs(false)}catch(e){}requestAnimationFrame(labLoop)}
+
+// ---------- touch-and-slide readout ----------
+// Desktop: move the mouse over the chart (or drag it) and the box follows. Phone: touch the chart, hold a moment, then slide:
+// a line follows the finger and the box shows the time and both differences there. Quick swipes still move the chart.
+let scrubOn=false,scrubT=null,scrubHide=null,touchMode=false;
+function xRow(k,v,c){return '<div class="r"><span>'+k+'</span><b'+(c?' style="color:'+c+'"':'')+'>'+v+'</b></div>'}
+function xRender(i,x){
+  const bx=$('xbox');if(!bx||!sA||i==null)return false;const n=sA.data().length;if(!n)return false;
+  i=Math.max(0,Math.min(n-1,Math.round(i)));const a=sA.dataByIndex(i),b=sB.dataByIndex(i);if(!a)return false;
+  const o=isO(),va=a.value!=null?a.value:a.close,vb=b?(b.value!=null?b.value:b.close):null;
+  let s=xRow('Time',(o?dhm(a.time-DX):dhm(a.time-DX))+' Dubai');
+  if(o&&CP){const per=CP>=3600?(CP/3600)+' h':(CP/60)+' min';s+='<div class="o">one candle = '+per+'</div>'}
+  s+=xRow('Difference sell',f2(va),css('--s'));
+  if(o&&a.open!=null)s+='<div class="o">start '+f2(a.open)+' · high '+f2(a.high)+' · low '+f2(a.low)+' · end '+f2(a.close)+'</div>';
+  s+=xRow('Difference buy',f2(vb),css('--l'));
+  if(o&&b&&b.open!=null)s+='<div class="o">start '+f2(b.open)+' · high '+f2(b.high)+' · low '+f2(b.low)+' · end '+f2(b.close)+'</div>';
+  if(i===n-1&&P&&P.fut_bid!=null){s+=xRow('Future (now)','sell '+f2(P.fut_bid)+' / buy '+f2(P.fut_ask));s+=xRow('Spot (now)','sell '+f2(P.spot_bid)+' / buy '+f2(P.spot_ask))}
+  bx.innerHTML=s;bx.classList.add('on');
+  const w=$('chart').clientWidth,bw=bx.offsetWidth||170,pbOn=$('pbox').classList.contains('on');
+  let L=x>w/2?x-bw-14:x+14;L=Math.max(2,Math.min(w-bw-2,L));bx.style.left=Math.round(L)+'px';
+  if(pbOn){bx.style.top='';bx.style.bottom='34px'}else{bx.style.bottom='';bx.style.top='6px'}
+  return a;
+}
+function xHide(){const bx=$('xbox');if(bx)bx.classList.remove('on')}
+function scrubAt(x){
+  if(!chart||!sA)return;const ts=chart.timeScale();const lg=ts.coordinateToLogical(x);if(lg==null)return;
+  const n=sA.data().length;if(!n)return;const i=Math.max(0,Math.min(n-1,Math.round(lg)));const a=sA.dataByIndex(i);if(!a)return;
+  const v=a.value!=null?a.value:a.close;const px=ts.timeToCoordinate(a.time);
+  try{chart.setCrosshairPosition(v,a.time,sA)}catch(e){}
+  xRender(i,px!=null?px:x);
+}
+function bindScrub(){
+  const ce=$('chart');let st=null;
+  chart.applyOptions({crosshair:{mode:0,vertLine:{color:css('--tx'),width:1,style:2,labelVisible:true},horzLine:{visible:false,labelVisible:false}}});
+  chart.subscribeCrosshairMove(prm=>{
+    if(touchMode)return; // touch is handled below
+    if(!prm||!prm.point||prm.logical==null||prm.time==null){xHide();return}
+    xRender(prm.logical,prm.point.x);
+  });
+  ce.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')touchMode=false},true);
+  ce.addEventListener('mouseleave',()=>{if(!touchMode)xHide()});
+  const relX=cx=>cx-ce.getBoundingClientRect().left;
+  const endScrub=()=>{if(scrubT){clearTimeout(scrubT);scrubT=null}
+    if(scrubOn){scrubOn=false;lastTap=Date.now();clearTimeout(scrubHide);scrubHide=setTimeout(()=>{if(!scrubOn){xHide();try{chart.clearCrosshairPosition()}catch(e){}}},2000)}};
+  ce.addEventListener('touchstart',e=>{touchMode=true;
+    if(e.touches.length!==1){if(scrubOn)endScrub();else if(scrubT){clearTimeout(scrubT);scrubT=null}st=null;return}
+    const t=e.touches[0];st={x:t.clientX,y:t.clientY};clearTimeout(scrubHide);
+    if(scrubT)clearTimeout(scrubT);
+    scrubT=setTimeout(()=>{scrubT=null;if(!st)return;scrubOn=true;$('pbox').classList.remove('on');scrubAt(relX(st.x))},150);
+  },{capture:true,passive:true});
+  ce.addEventListener('touchmove',e=>{
+    if(scrubOn){
+      if(e.touches.length!==1){endScrub();return}
+      e.preventDefault();e.stopImmediatePropagation();const t=e.touches[0];scrubAt(relX(t.clientX));return}
+    if(scrubT&&st&&e.touches[0]){const t=e.touches[0];if(Math.abs(t.clientX-st.x)>9||Math.abs(t.clientY-st.y)>9){clearTimeout(scrubT);scrubT=null;st=null;xHide();try{chart.clearCrosshairPosition()}catch(er){}}}
+  },{capture:true,passive:false});
+  const te=e=>{if(!e.touches.length){const was=scrubOn;endScrub();st=null;if(was){e.stopImmediatePropagation()}}};
+  ce.addEventListener('touchend',te,{capture:true,passive:true});
+  ce.addEventListener('touchcancel',te,{capture:true,passive:true});
+}
 function mkChart(){
   chart=LightweightCharts.createChart($('chart'),{width:$('chart').clientWidth,height:$('chart').clientHeight||280,
     layout:{background:{type:'solid',color:'transparent'},textColor:css('--mu'),fontSize:11},
@@ -205,7 +267,7 @@ function mkChart(){
     timeScale:{borderColor:css('--bd'),timeVisible:true,secondsVisible:false,rightOffset:3},
     crosshair:{mode:0},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true,axisDoubleClickReset:true},localization:{priceFormatter:p=>p.toFixed(2)}});
   makeSeries();
-  chart.subscribeClick(onClick);bindTap();markType();requestAnimationFrame(labLoop);
+  chart.subscribeClick(onClick);bindScrub();bindTap();markType();requestAnimationFrame(labLoop);
   $('ctype').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setType(b.dataset.c)});
   new ResizeObserver(sizeChart).observe($('cbox'));bindNav();
 }
@@ -300,7 +362,7 @@ function handleTap(px){
   if(!H||!H.t.length)return;const prm={point:{x:px}};
   let best=null,bd=1e9;
   mk.forEach(m=>{const x=chart.timeScale().timeToCoordinate(m.time);if(x==null)return;const d=Math.abs(x-prm.point.x);if(d<bd){bd=d;best=m}});
-  if(best&&bd<30){$('det').textContent=best.det;$('det').className=''}else{$('det').textContent='Tap any point on the chart to see the difference there and a hint. Tap a trade mark for its details.';$('det').className='mu'}
+  if(best&&bd<30){$('det').textContent=best.det;$('det').className=''}else{$('det').textContent='Touch the chart, hold a moment and slide to read every point (on a computer, just move the mouse). Tap any point for a hint. Tap a trade mark for its details.';$('det').className='mu'}
   let tt=chart.timeScale().coordinateToTime(prm.point.x);
   if(tt==null)tt=(px>0?H.t[H.t.length-1]:H.t[0])+DX;const ts=tt-DX;
   const i=Math.max(0,Math.min(H.t.length-1,idxNear(H.t,ts)));
