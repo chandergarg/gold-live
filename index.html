@@ -39,6 +39,8 @@ html,body{overflow-x:hidden;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 #ctools .fsb{flex:1.3}#ctools select{display:none;font:inherit;font-size:16px;height:36px;flex:1.7;min-width:74px;padding:4px 2px;padding:6px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}
 #ctools button.live{border-color:var(--ok);color:var(--ok)}
 #cbox{position:relative}
+#rg{grid-template-columns:repeat(5,1fr)}#rg button{font-size:15px}
+@media(max-width:380px){#rg button{font-size:13px}}
 #ctype{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:6px}
 #ctype button{padding:0 2px;font-size:14px;height:38px;white-space:nowrap;min-width:0}
 #llab{position:absolute;inset:0;pointer-events:none;z-index:3;overflow:hidden}
@@ -93,8 +95,8 @@ body.fslock{overflow:hidden;position:fixed;width:100%}
 
 <div class="card">
   <h2>Chart of the difference</h2>
-  <div class="rg" id="rg"><button data-r="1h">1 hour</button><button data-r="4h">4 hours</button><button data-r="today">Today</button><button data-r="3d">3 days</button></div>
-  <div id="cwrap"><div id="ctype" role="group" aria-label="Chart type"><button data-c="line">Line</button><button data-c="area">Area</button><button data-c="candle">Candles</button><button data-c="bar">Bars</button><button data-c="ha" title="Smooth candles (Heikin-Ashi)">Smooth</button></div><div id="ctools"><select id="rsel" aria-label="Time span"><option value="1h">1 hour</option><option value="4h">4 hours</option><option value="today">Today</option><option value="3d">3 days</option></select><button id="zout" title="Zoom out">−</button><button id="zin" title="Zoom in">+</button><button id="zfit" title="Fit all"><span class="lg">Fit all</span><span class="sm">Fit</span></button><button id="znow" title="Jump to now and follow">Now</button><button id="fsb" class="fsb" title="Full screen">⛶ Full</button><button class="exitfs" id="fsx" style="flex:1.3;white-space:nowrap" title="Exit full screen">✕ Exit</button></div><div id="cbox"><div id="chart"></div><div id="llab"></div><div id="pbox"></div></div></div>
+  <div class="rg" id="rg"><button data-r="1h">1 hour</button><button data-r="4h">4 hours</button><button data-r="today">Today</button><button data-r="3d">3 days</button><button data-r="1w">1 week</button></div>
+  <div id="cwrap"><div id="ctype" role="group" aria-label="Chart type"><button data-c="line">Line</button><button data-c="area">Area</button><button data-c="candle">Candles</button><button data-c="bar">Bars</button><button data-c="ha" title="Smooth candles (Heikin-Ashi)">Smooth</button></div><div id="ctools"><select id="rsel" aria-label="Time span"><option value="1h">1 hour</option><option value="4h">4 hours</option><option value="today">Today</option><option value="3d">3 days</option><option value="1w">1 week</option></select><button id="zout" title="Zoom out">−</button><button id="zin" title="Zoom in">+</button><button id="zfit" title="Fit all"><span class="lg">Fit all</span><span class="sm">Fit</span></button><button id="znow" title="Jump to now and follow">Now</button><button id="fsb" class="fsb" title="Full screen">⛶ Full</button><button class="exitfs" id="fsx" style="flex:1.3;white-space:nowrap" title="Exit full screen">✕ Exit</button></div><div id="cbox"><div id="chart"></div><div id="llab"></div><div id="pbox"></div></div></div>
   <div id="lleg" style="font-size:13px;margin-top:6px;line-height:1.4"></div>
   <div class="leg"><span><i style="background:var(--s)"></i>Difference for a SELL</span><span><i style="background:var(--l)"></i>Difference for a BUY</span><span>▲▼ opened · ● closed</span></div>
   <div id="ctnote" class="mu"></div>
