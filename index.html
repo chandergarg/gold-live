@@ -83,6 +83,11 @@ body.fslock{overflow:hidden;position:fixed;width:100%}
 .err{color:var(--er);font-weight:700}
 #xbox{position:absolute;top:6px;z-index:6;pointer-events:none;background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:6px 9px;font-size:12.5px;line-height:1.4;box-shadow:0 4px 14px rgba(0,0,0,.4);display:none;font-variant-numeric:tabular-nums;white-space:nowrap;min-width:150px}
 #xbox.on{display:block}#xbox .r{display:flex;justify-content:space-between;gap:12px}#xbox .r span:first-child{color:var(--mu)}#xbox .r b{font-weight:700}#xbox .o{color:var(--mu);font-size:11.5px;margin:-1px 0 2px}
+#acctsw{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:6px;margin:0 0 10px;padding:4px;border:1px solid var(--bd);border-radius:14px;background:var(--bg)}
+#acctsw button{height:42px;font-size:16px;font-weight:700;border-radius:10px;border:1px solid transparent;background:transparent;color:var(--mu);padding:0 4px;white-space:nowrap}
+#acctsw button.on{background:var(--tx);color:var(--bg);border-color:var(--tx)}
+.acctlab{font-size:13px;font-weight:700;color:var(--mu);margin:2px 0 5px}
+@media(max-width:380px){#acctsw button{font-size:14px}}
 </style></head><body>
 <div id="errbar" style="display:none;border:1px solid var(--wa);color:var(--wa);border-radius:12px;padding:8px 10px;font-size:13px;font-weight:600"></div>
 <div class="top"><b>Gold <span id="clk" class="mu" style="font-size:14px;font-weight:500"></span></b><span><span id="live" class="mu" style="font-size:13px;font-weight:700"></span> &nbsp;</span></div>
@@ -100,12 +105,14 @@ body.fslock{overflow:hidden;position:fixed;width:100%}
 
 <div class="card">
   <h2>Chart of the difference</h2>
+  <div class="acctlab">Show chart for account</div>
+  <div class="acctsw" id="acctsw" role="tablist" aria-label="Account shown on the chart"><button role="tab" data-a="85">202085</button><button role="tab" data-a="a84">202084</button><button role="tab" data-a="s84">202084 strict</button></div>
   <div class="rg" id="rg"><button data-r="1h">1 hour</button><button data-r="4h">4 hours</button><button data-r="today">Today</button><button data-r="3d">3 days</button><button data-r="1w">1 week</button></div>
   <div id="cwrap"><div id="ctype" role="group" aria-label="Chart type"><button data-c="line">Line</button><button data-c="area">Area</button><button data-c="candle">Candles</button><button data-c="bar">Bars</button><button data-c="ha" title="Smooth candles (Heikin-Ashi)">Smooth</button></div><div id="ctools"><select id="rsel" aria-label="Time span"><option value="1h">1 hour</option><option value="4h">4 hours</option><option value="today">Today</option><option value="3d">3 days</option><option value="1w">1 week</option></select><button id="zout" title="Zoom out">−</button><button id="zin" title="Zoom in">+</button><button id="zfit" title="Fit all"><span class="lg">Fit all</span><span class="sm">Fit</span></button><button id="znow" title="Jump to now and follow">Now</button><button id="fsb" class="fsb" title="Full screen">⛶ Full</button><button class="exitfs" id="fsx" style="flex:1.3;white-space:nowrap" title="Exit full screen">✕ Exit</button></div><div id="cbox"><div id="chart"></div><div id="llab"></div><div id="pbox"></div><div id="xbox"></div></div></div>
   <div id="lleg" style="font-size:13px;margin-top:6px;line-height:1.4"></div>
   <div id="lleg2" style="font-size:13px;line-height:1.4"></div>
   <div class="leg"><span><i style="background:var(--s)"></i>Difference for a SELL</span><span><i style="background:var(--l)"></i>Difference for a BUY</span><span>▲▼ opened · ● closed</span></div>
-  <div class="leg" id="aleg"><span><i style="background:linear-gradient(90deg,var(--s) 50%,var(--l) 50%)"></i>202085</span><span><i style="background:var(--a4)"></i>202084</span><span><i style="background:var(--st)"></i>202084 strict</span><span><i class="dash"></i>Expected path <b class="tag" style="margin-left:2px">NOT VALIDATED</b></span></div>
+  <div class="leg" id="aleg"><span><i class="dash"></i>Expected path <b class="tag" style="margin-left:2px">NOT VALIDATED</b></span></div>
   <div id="pnote" class="mu"></div>
   <div id="ctnote" class="mu"></div>
   <div id="det" class="mu">Touch the chart, hold a moment and slide to read every point (on a computer, just move the mouse). Tap any point for a hint. Tap a trade mark for its details.</div>
@@ -309,77 +316,77 @@ function mkChart(){
     timeScale:{borderColor:css('--bd'),timeVisible:true,secondsVisible:false,rightOffset:3},
     crosshair:{mode:0},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true,axisDoubleClickReset:true},localization:{priceFormatter:p=>p.toFixed(2)}});
   makeSeries();
-  chart.subscribeClick(onClick);bindScrub();bindTap();markType();requestAnimationFrame(labLoop);
+  chart.subscribeClick(onClick);bindScrub();bindTap();bindAcct();markType();requestAnimationFrame(labLoop);
   $('ctype').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setType(b.dataset.c)});
   new ResizeObserver(sizeChart).observe($('cbox'));bindNav();
 }
 function setLines(plan){ drawLines() }
 let lineSig='';
 const SIM_NOTRADE=new URLSearchParams(location.search).get('sim')==='notrade';
+// ---------- account switch for the chart: only the chosen account's lines and trade marks are drawn ----------
+const ACCTS=[['85','202085'],['a84','202084'],['s84','202084 strict']];
+let ACCT='85';try{const v=localStorage.getItem('gacct');if(v&&ACCTS.some(a=>a[0]===v))ACCT=v}catch(e){}
+const acctName=()=>(ACCTS.find(a=>a[0]===ACCT)||ACCTS[0])[1];
+function markAcct(){document.querySelectorAll('#acctsw button').forEach(b=>{const on=b.dataset.a===ACCT;b.classList.toggle('on',on);b.setAttribute('aria-selected',on?'true':'false')})}
+function setAcct(a){if(!ACCTS.some(x=>x[0]===a))return;ACCT=a;try{localStorage.setItem('gacct',a)}catch(e){}markAcct();lineSig='';drawLines();if(H)setMarkers();hideBox()}
+function bindAcct(){const w=$('acctsw');if(!w)return;markAcct();w.addEventListener('click',e=>{const b=e.target.closest('button');if(b)setAcct(b.dataset.a)})}
+function acctView(){
+  const pl=P.plan||{},hr=((P.now+DX)%86400)/3600;
+  if(ACCT==='85'){const r=P.robot||{},lv=r.levels||{};
+    return{name:'202085',sell:lv.sell!=null?lv.sell:pl.sell,buy:lv.buy!=null?lv.buy:pl.buy,sellOn:true,buyOn:true,normal:pl.normal,pairs:SIM_NOTRADE?[]:(r.pairs||[]),ex:P.exits||{},floating:r.floating,day:r.day_pnl,strict:false,main:true}}
+  const B=(ACCT==='a84'?P.a84:P.s84)||{},lv=B.levels||{},isS=ACCT==='s84',np=(B.pairs||[]).length;
+  return{name:acctName(),sell:lv.sell,buy:lv.buy,sellOn:!(isS&&!np)||(hr>=4.02&&hr<20),buyOn:!(isS&&!np)||(hr>=4.02||hr<1.83),normal:lv.normal!=null?lv.normal:pl.normal,pairs:SIM_NOTRADE?[]:(B.pairs||[]),ex:B.exits||{},floating:B.floating,day:B.day_pnl,strict:isS,main:false};
+}
 function drawLines(){
   if(!P||!sA||!chart)return;
-  const pl=P.plan||{},lv=(P.robot&&P.robot.levels)||{},ex=P.exits||{};
-  const sell=lv.sell!=null?lv.sell:pl.sell,buy=lv.buy!=null?lv.buy:pl.buy;
-  const pairs=SIM_NOTRADE?[]:((P.robot&&P.robot.pairs)||[]);
-  const own=SIM_NOTRADE?[]:ownLots();
-  const a4=SIM_NOTRADE?null:P.a84,s4=SIM_NOTRADE?null:P.s84,hr=((P.now+DX)%86400)/3600;
-  const brief=b=>b?[b.pairs,b.levels,b.exits,b.floating==null?null:Math.round(b.floating)]:null;
-  const sig=JSON.stringify([sell,buy,pl.normal,pairs,ex,own,P.robot&&P.robot.floating!=null?Math.round(P.robot.floating):null,brief(a4),brief(s4),hr>=4.02&&hr<20,hr>=4.02||hr<1.83]);
+  const V=acctView(),sell=V.sell,buy=V.buy,pairs=V.pairs,ex=V.ex,hr=((P.now+DX)%86400)/3600;
+  const own=(V.main&&!SIM_NOTRADE)?ownLots():[];
+  const sig=JSON.stringify([ACCT,sell,buy,V.sellOn,V.buyOn,V.normal,pairs,ex,own,V.floating!=null?Math.round(V.floating):null,V.day,hr>=4.02&&hr<20,hr>=4.02||hr<1.83]);
   if(sig===lineSig)return;lineSig=sig;
   lines.forEach(l=>{try{l.s.removePriceLine(l.l)}catch(e){}});lines=[];
-  const narrow=($('cbox').clientWidth<520)&&!isFs();const specs=[];
-  const SHORT={'normal':'normal','Sell here':'Sell here','Buy here':'Buy here','sell':'Sell','buy':'Buy','Your lot':'You'};
-  const shortT=t=>{for(const k in SHORT){if(t.startsWith(k))return SHORT[k]}return t};
-  const add=(s,p,c,t,o)=>{if(p==null||isNaN(p))return;specs.push({s,p,c,t:narrow?shortT(t):t,o:o||{}})};
+  const specs=[];
+  const add=(s,p,c,t,o)=>{if(p==null||isNaN(p))return;specs.push({s,p,c,t,o:o||{}})};
   const cs=css('--s'),cl=css('--l'),mu=css('--mu'),ok=css('--ok'),wa=css('--wa'),pg=css('--pg');
-  add(sA,pl.normal,mu,'normal',{lineStyle:1});
-  let leg='',leg2='';const cA4=css('--a4'),cS4=css('--st');
+  add(sA,V.normal,mu,'Normal '+f2(V.normal),{lineStyle:1});
+  let leg='';
+  const lotsTxt=n=>n+' lot'+(Number(n)>1?'s':'');
   if(!pairs.length){
-    add(sA,sell,cs,'Sell here '+f2(sell),{lineWidth:3,lineStyle:0});
-    add(sB,buy,cl,'Buy here '+f2(buy),{lineWidth:3,lineStyle:0});
-    leg='<b>No trade open.</b> Thick lines = where we start a trade: <b style="color:var(--s)">Sell here '+f2(sell)+'</b> (the blue line, the difference when we sell, must go up to it) and <b style="color:var(--l)">Buy here '+f2(buy)+'</b> (the yellow line, the difference when we buy, must come down to it).';
+    if(V.sellOn)add(sA,sell,cs,'SELL '+f2(sell),{lineWidth:3,lineStyle:0});
+    if(V.buyOn)add(sB,buy,cl,'BUY '+f2(buy),{lineWidth:3,lineStyle:0});
+    leg='<b>'+V.name+': no trade open.</b> '
+    const parts=[];
+    if(V.sellOn&&sell!=null)parts.push('it SELLs if the difference goes up to <b style="color:var(--s)">'+f2(sell)+'</b>');
+    if(V.buyOn&&buy!=null)parts.push('it BUYs if the difference goes down to <b style="color:var(--l)">'+f2(buy)+'</b>');
+    leg+=parts.length?(parts.join(', and ')).replace(/^it/,'It')+'.':'It is not opening new trades at this time of day.';
+    if(V.strict&&(!V.sellOn||!V.buyOn))leg+=' '+(!V.sellOn?'New SELLs stop at 20:00 Dubai. ':'')+(!V.buyOn?'New BUYs are off at this time. ':'');
   }else{
-    add(sA,sell,mu,'sell '+f2(sell),{lineStyle:2});add(sB,buy,mu,'buy '+f2(buy),{lineStyle:2});
+    if(V.sellOn)add(sA,sell,mu,'SELL '+f2(sell),{lineStyle:2});
+    if(V.buyOn)add(sB,buy,mu,'BUY '+f2(buy),{lineStyle:2});
     pairs.forEach(p=>{
       const S=p.dir==='SELL',e=Number(p.entry),sgn=S?-1:1,ser=S?sB:sA,col=S?cs:cl,lots=Number(p.lots)||1;
-      const fl5=(pairs.length==1&&P.robot&&P.robot.floating!=null)?' · '+money(P.robot.floating):'';
-      add(ser,e,col,'202085 '+p.dir+' entry '+f2(e)+fl5,{lineWidth:2});
-      if(!p.half_done)add(ser,e+sgn*ex.half/100,ok,'202085 Half '+f2(e+sgn*ex.half/100),{lineWidth:2,lineStyle:2});
-      add(ser,e+sgn*ex.full/100,ok,'202085 Full '+f2(e+sgn*ex.full/100),{lineWidth:2});
-      if(p.keep_on)add(ser,e+sgn*ex.keep/100,wa,'202085 Keep '+f2(e+sgn*ex.keep/100),{lineStyle:2});
-      if(S&&!p.half_done&&ex.sell_night_total!=null){const v=e-ex.sell_night_total/100;add(ser,v,wa,'202085 Night '+f2(v),{lineStyle:3})}
-      if(!S&&ex.buy_night_per_lot!=null){const v=e+ex.buy_night_per_lot/100;add(ser,v,wa,'202085 Night '+f2(v),{lineStyle:3})}
-      leg+='<div><b>202085: '+p.dir+' '+lots+' lots at '+f2(e)+'.</b> Its lines go with the <b style="color:var(--'+(S?'l':'s')+')">'+(S?'yellow line (the difference when we buy)':'blue line (the difference when we sell)')+'</b>, because a '+p.dir+' closes on that number. Profit comes when it '+(S?'falls':'rises')+': $'+(ex.half|0)+' a lot at '+f2(e+sgn*ex.half/100)+(p.half_done?' (half already taken)':' (half closes)')+', $'+(ex.full|0)+' a lot at '+f2(e+sgn*ex.full/100)+' (all closes). Night close from '+(S?ex.night_from:ex.buy_night_from)+' at '+f2(S?e-ex.sell_night_total/100:e+ex.buy_night_per_lot/100)+'.</div>';
+      const fl=(pairs.length==1&&V.floating!=null)?' · '+money(V.floating):'';
+      add(ser,e,col,'Opened '+f2(e)+fl,{lineWidth:2});
+      if(!p.half_done&&ex.half!=null)add(ser,e+sgn*ex.half/100,ok,'Half closes '+f2(e+sgn*ex.half/100),{lineWidth:2,lineStyle:2});
+      if(ex.full!=null)add(ser,e+sgn*ex.full/100,ok,'All closes '+f2(e+sgn*ex.full/100),{lineWidth:2});
+      if(p.keep_on&&!V.strict&&ex.keep!=null)add(ser,e+sgn*ex.keep/100,wa,'Keeps profit '+f2(e+sgn*ex.keep/100),{lineStyle:2});
+      if(V.strict&&p.half_done)add(ser,e+sgn*0.63,wa,'Keeps profit '+f2(e+sgn*0.63),{lineStyle:3});
+      if(V.main&&S&&!p.half_done&&ex.sell_night_total!=null){const v=e-ex.sell_night_total/100;add(ser,v,wa,'Night close '+f2(v),{lineStyle:3})}
+      if(V.main&&!S&&ex.buy_night_per_lot!=null){const v=e+ex.buy_night_per_lot/100;add(ser,v,wa,'Night close '+f2(v),{lineStyle:3})}
+      leg+='<div><b>'+V.name+': in a '+p.dir+' trade, '+lotsTxt(lots)+', opened at '+f2(e)+'</b>'+(pairs.length==1&&V.floating!=null?' · now <b class="'+mcls(V.floating)+'">'+money(V.floating)+'</b>':'')+'. Its close lines follow the <b style="color:var(--'+(S?'l':'s')+')">'+(S?'yellow':'blue')+' line</b>. Half closes at '+f2(e+sgn*ex.half/100)+(p.half_done?' (already done)':'')+', all closes at '+f2(e+sgn*ex.full/100)+'.</div>';
     });
-    own.forEach(o=>{add(o.dir==='SELL'?sB:sA,o.entry,pg,'Your lot '+f2(o.entry),{lineVisible:false})});
-    if(own.length)leg+='<div style="color:var(--pg)">Your lot: '+own.map(o=>o.dir+' at '+f2(o.entry)).join(', ')+' (closes with the robot).</div>';
+    if(own.length){own.forEach(o=>{add(o.dir==='SELL'?sB:sA,o.entry,pg,'Your lot '+f2(o.entry),{lineVisible:false})});leg+='<div style="color:var(--pg)">Your lot: '+own.map(o=>o.dir+' at '+f2(o.entry)).join(', ')+' (closes with the robot).</div>'}
   }
-  // ---- 202084 (regular) and 202084 strict: same kind of lines, own colours and names
-  [['202084',a4,cA4],['202084 strict',s4,cS4]].forEach(([nm,B,col])=>{
-    if(!B)return;const x=B.exits||{},lv2=B.levels||{},isS=nm.indexOf('strict')>0,np=(B.pairs||[]).length;
-    if(!isS&&(Math.abs((lv2.sell||0)-(sell||0))>0.004||Math.abs((lv2.buy||0)-(buy||0))>0.004)){add(sA,lv2.sell,col,nm+' sell '+f2(lv2.sell),{lineStyle:2});add(sB,lv2.buy,col,nm+' buy '+f2(lv2.buy),{lineStyle:2})}
-    if(isS&&!np){if(lv2.buy!=null&&(hr>=4.02||hr<1.83))add(sB,lv2.buy,col,nm+' buy at '+f2(lv2.buy),{lineStyle:1});if(lv2.sell!=null&&hr>=4.02&&hr<20)add(sA,lv2.sell,col,nm+' sell at '+f2(lv2.sell),{lineStyle:1})}
-    (B.pairs||[]).forEach(p=>{
-      const S=p.dir==='SELL',e=Number(p.entry),sgn=S?-1:1,ser=S?sB:sA,lots=Number(p.lots)||1;
-      const fl=(np==1&&B.floating!=null)?' · '+money(B.floating):'';
-      add(ser,e,col,nm+' '+p.dir+' entry '+f2(e)+fl,{lineWidth:2});
-      if(!p.half_done)add(ser,e+sgn*x.half/100,col,nm+' Half '+f2(e+sgn*x.half/100),{lineWidth:1,lineStyle:2});
-      add(ser,e+sgn*x.full/100,col,nm+' Full '+f2(e+sgn*x.full/100),{lineWidth:1,lineStyle:0});
-      if(p.keep_on&&!isS)add(ser,e+sgn*x.keep/100,col,nm+' Keep '+f2(e+sgn*x.keep/100),{lineWidth:1,lineStyle:3});
-      if(isS&&p.half_done)add(ser,e+sgn*0.63,col,nm+' Keep '+f2(e+sgn*0.63),{lineWidth:1,lineStyle:3});
-      leg2+='<div><b style="color:'+col+'">'+nm+': '+p.dir+' '+lots+' lot'+(lots>1?'s':'')+' at '+f2(e)+'</b>'+(np==1&&B.floating!=null?' · now <b class="'+mcls(B.floating)+'">'+money(B.floating)+'</b>':'')+'. Half closes at '+f2(e+sgn*x.half/100)+' ($'+(x.half|0)+' a lot'+(p.half_done?', already taken':'')+'), all closes at '+f2(e+sgn*x.full/100)+' ($'+(x.full|0)+' a lot). Same colour on the '+(S?'yellow':'blue')+' line side.</div>'});
-  });
+  if(V.day!=null&&V.day<0&&!pairs.length)leg+=' <span class="mu">Today '+money(V.day)+'.</span>';
   // labels closer than ~17 px on the price scale are merged into one so they never sit on top of each other
   let thr=0.04;try{const a=sA.coordinateToPrice(0),b=sA.coordinateToPrice(17);if(a!=null&&b!=null)thr=Math.abs(a-b)}catch(e){}
   specs.sort((x,y)=>y.p-x.p);let head=null;
-  const withNum=x=>x.t&&!/\d/.test(x.t)?x.t+' '+f2(x.p):x.t;
-  specs.forEach(sp=>{if(head&&head.c===sp.c&&head.o.axisLabelVisible!==false&&Math.abs(head.p-sp.p)<thr&&sp.o.axisLabelVisible!==false){if(!head.m){head.t=withNum(head);head.m=1}const st=withNum(sp);if(st)head.t=head.t?head.t+' · '+st:st;sp.o=Object.assign({},sp.o,{axisLabelVisible:false});sp.t=''}else head=sp});
+  specs.forEach(sp=>{if(head&&Math.abs(head.p-sp.p)<thr){head.t=head.t+' · '+sp.t;if(head.c!==sp.c)head.c=mu;sp.o=Object.assign({},sp.o,{axisLabelVisible:false});sp.t=''}else head=sp});
   labs=[];
   specs.forEach(sp=>{if(sp.o.lineVisible===false&&sp.o.axisLabelVisible===false)return;
-    if(sp.o.axisLabelVisible!==false)labs.push({s:sp.s,p:sp.p,c:sp.c,t:withNum(sp)||f2(sp.p)});
+    if(sp.o.axisLabelVisible!==false)labs.push({s:sp.s,p:sp.p,c:sp.c,t:sp.t||f2(sp.p)});
     lines.push({s:sp.s,p:sp.p,l:sp.s.createPriceLine(Object.assign({price:sp.p,color:sp.c,lineWidth:1,lineStyle:0},sp.o,{axisLabelVisible:false,title:''}))})});
   renderLabs();
-  $('lleg').innerHTML=leg;$('lleg2').innerHTML=leg2;
+  $('lleg').innerHTML=leg;$('lleg2').innerHTML='';
 }
 function ownLots(){
   const ot=(P.orders&&P.orders.others)||[];const f=ot.find(x=>x.symbol==='GC-G27'),s=ot.find(x=>x.symbol==='XAUUSD.vx');
@@ -393,12 +400,12 @@ function setMarkers(){
   const o=isO()&&CA&&CB,tA=o?CA.map(k=>k.time):H.t.map(x=>x+DX),tB=o?CB.map(k=>k.time):tA,tol=o?CP:Math.max(step*3,60);
   const a=[],b=[];mk=[];
   const push=(t,sell,m,det)=>{const ts=sell?tA:tB;if(!ts.length)return;const first=ts[0],last=ts[ts.length-1];const tt=t+DX;if(tt<first-tol||tt>last+tol)return;const bt=nearest(ts,o?Math.floor(tt/CP)*CP:tt);m.time=bt;(sell?a:b).push(m);mk.push({time:bt,det})};
-  TR.forEach(p=>{
+  TR.filter(p=>ACCT==='a84'?p.src==='a84':(ACCT==='s84'?p.src==='s84':(p.src!=='a84'&&p.src!=='s84'))).forEach(p=>{
     const sell=p.dir==='SELL',a4m=p.src==='a84',s4m=p.src==='s84',col=p.src==='page'?css('--pg'):(a4m?css('--a4'):(s4m?css('--st'):(sell?css('--s'):css('--l')))),who=p.src==='page'?'Your trade':(a4m?'202084 trade':(s4m?'202084 strict trade':'202085 trade')),tg=p.src==='page'?'':(a4m?'84 ':(s4m?'84 strict ':'85 '));
     if(p.open_t){const det=who+': '+p.dir+' '+p.lots+' lot'+(p.lots>1?'s':'')+' · opened '+dhm(p.open_t)+' · difference at entry '+f2(p.entry)+(p.state==='open'?' · still open'+(p.floating!=null?' · now '+money(p.floating):''):' · result '+money(p.realized));
-      push(p.open_t,sell,{position:sell?'aboveBar':'belowBar',color:col,shape:sell?'arrowDown':'arrowUp',text:tg+p.dir+' '+p.lots},det)}
+      push(p.open_t,sell,{position:sell?'aboveBar':'belowBar',color:col,shape:sell?'arrowDown':'arrowUp',text:(p.src==='page'?'Yours ':'')+p.dir+' '+p.lots},det)}
     p.events.forEach(e=>{const det=who+': '+(e.kind==='HALF'?'half closed':'closed')+' '+dhm(e.t)+' · '+p.dir+' '+e.lots+' lot'+(e.lots>1?'s':'')+' · entry difference '+f2(p.entry)+(e.diff!=null?' · exit difference '+f2(e.diff):'')+' · result '+money(e.pnl);
-      push(e.t,sell,{position:sell?'aboveBar':'belowBar',color:e.pnl>=0?css('--ok'):css('--er'),shape:'circle',text:tg+money(e.pnl)},det)});
+      push(e.t,sell,{position:sell?'aboveBar':'belowBar',color:e.pnl>=0?css('--ok'):css('--er'),shape:'circle',text:money(e.pnl)},det)});
   });
   const srt=x=>x.sort((p,q)=>p.time-q.time);sA.setMarkers(srt(a));sB.setMarkers(srt(b));
 }
@@ -458,7 +465,7 @@ async function loadHist(){
     const tsc=chart.timeScale(),fresh=(!chartFit||chartFit!==range),fol=following();let keep=null;
     if(!fresh&&!fol){try{keep=tsc.getVisibleRange()}catch(e){}}
     setSeriesData();
-    if(fresh){tsc.fitContent();chartFit=range}else if(keep){try{tsc.setVisibleRange(keep)}catch(e){}}else if(fol){goNow()}
+    if(fresh){tsc.fitContent();chartFit=range;setTimeout(fixFit,120);setTimeout(fixFit,600)}else if(keep){try{tsc.setVisibleRange(keep)}catch(e){}}else if(fol){goNow()}
     navState();lineSig='';setTimeout(drawLines,80);
     setLines(h.plan);setMarkers();renderTrades();
   }catch(e){}
@@ -472,7 +479,10 @@ function zoom(k){const ts=chart.timeScale(),r=ts.getVisibleLogicalRange();if(!r)
   if(w<10&&k<1)return;if(f){goNow(w);return}const to=(r.from+r.to)/2+w/2;ts.setVisibleLogicalRange({from:to-w,to:to});navState()}
 let narrowNow=null;
 function isFs(){return $('cwrap').classList.contains('fs')}
-function sizeChart(){if(!chart)return;const cb=$('cbox');const hgt=isFs()?Math.max(160,cb.clientHeight):($('chart').clientHeight||280);const nw=cb.clientWidth<520&&!isFs();chart.applyOptions({width:cb.clientWidth,height:hgt});if(nw!==narrowNow){narrowNow=nw;sA.applyOptions({title:nw?'':'SELL'});sB.applyOptions({title:nw?'':'BUY'})}lineSig='';setTimeout(drawLines,60);requestAnimationFrame(()=>{const r=chart.timeScale().getVisibleLogicalRange();if(r&&r.from<-5)chart.timeScale().fitContent()})}
+function sizeChart(){if(!chart)return;const cb=$('cbox');const hgt=isFs()?Math.max(160,cb.clientHeight):($('chart').clientHeight||280);const nw=cb.clientWidth<520&&!isFs();chart.applyOptions({width:cb.clientWidth,height:hgt});if(nw!==narrowNow){narrowNow=nw;sA.applyOptions({title:nw?'':'SELL'});sB.applyOptions({title:nw?'':'BUY'})}lineSig='';setTimeout(drawLines,60);requestAnimationFrame(()=>{const r=chart.timeScale().getVisibleLogicalRange();if(r&&r.from<-5)chart.timeScale().fitContent();fixFit()})}
+// Sometimes the first fit runs before the chart has its size, leaving the default zoom, which shows only the empty space of the expected path.
+// If the view is following and starts at or after "now" while there is history to the left, fit again.
+function fixFit(){try{if(!chart||!sA||!chartFit)return;const n=sA.data().length,r=chart.timeScale().getVisibleLogicalRange();if(!n||!r)return;if(following()&&r.from>=n-3&&n>20){chart.timeScale().fitContent();navState()}}catch(e){}}
 let sy=0;
 function enterFs(){const w=$('cwrap');sy=scrollY;w.classList.add('fs');document.body.classList.add('fslock');document.body.style.top=(-sy)+'px';$('rsel').value=range;
   const ios=/iP(hone|od)/.test(navigator.userAgent);
