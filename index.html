@@ -111,7 +111,7 @@ body.fslock{overflow:hidden;position:fixed;width:100%}
   <div id="cwrap"><div id="ctype" role="group" aria-label="Chart type"><button data-c="line">Line</button><button data-c="area">Area</button><button data-c="candle">Candles</button><button data-c="bar">Bars</button><button data-c="ha" title="Smooth candles (Heikin-Ashi)">Smooth</button></div><div id="ctools"><select id="rsel" aria-label="Time span"><option value="1h">1 hour</option><option value="4h">4 hours</option><option value="today">Today</option><option value="3d">3 days</option><option value="1w">1 week</option></select><button id="zout" title="Zoom out">−</button><button id="zin" title="Zoom in">+</button><button id="zfit" title="Fit all"><span class="lg">Fit all</span><span class="sm">Fit</span></button><button id="znow" title="Jump to now and follow">Now</button><button id="fsb" class="fsb" title="Full screen">⛶ Full</button><button class="exitfs" id="fsx" style="flex:1.3;white-space:nowrap" title="Exit full screen">✕ Exit</button></div><div id="cbox"><div id="chart"></div><div id="llab"></div><div id="pbox"></div><div id="xbox"></div></div></div>
   <div id="lleg" style="font-size:13px;margin-top:6px;line-height:1.4"></div>
   <div id="lleg2" style="font-size:13px;line-height:1.4"></div>
-  <div class="leg"><span><i style="background:var(--s)"></i>Difference for a SELL</span><span><i style="background:var(--l)"></i>Difference for a BUY</span><span>▲▼ opened · ● closed</span></div>
+  <div class="leg"><span><i style="background:var(--l)"></i>Difference for a BUY</span><span><i style="background:var(--s)"></i>Difference for a SELL</span><span>▲▼ opened · ● closed</span></div>
   <div class="leg" id="aleg"><span><i class="dash"></i>Expected path <b class="tag" style="margin-left:2px">NOT VALIDATED</b></span></div>
   <div id="pnote" class="mu"></div>
   <div id="ctnote" class="mu"></div>
@@ -258,10 +258,11 @@ function xRender(i,x){
   const o=isO(),va=a.value!=null?a.value:a.close,vb=b?(b.value!=null?b.value:b.close):null;
   let s=xRow('Time',(o?dhm(a.time-DX):dhm(a.time-DX))+' Dubai');
   if(o&&CP){const per=CP>=3600?(CP/3600)+' h':(CP/60)+' min';s+='<div class="o">one candle = '+per+'</div>'}
-  s+=xRow('Difference sell',f2(va),css('--s'));
-  if(o&&a.open!=null)s+='<div class="o">start '+f2(a.open)+' · high '+f2(a.high)+' · low '+f2(a.low)+' · end '+f2(a.close)+'</div>';
+  // Buy is listed above Sell, the same way the yellow Buy line sits above the blue Sell line on the chart
   s+=xRow('Difference buy',f2(vb),css('--l'));
   if(o&&b&&b.open!=null)s+='<div class="o">start '+f2(b.open)+' · high '+f2(b.high)+' · low '+f2(b.low)+' · end '+f2(b.close)+'</div>';
+  s+=xRow('Difference sell',f2(va),css('--s'));
+  if(o&&a.open!=null)s+='<div class="o">start '+f2(a.open)+' · high '+f2(a.high)+' · low '+f2(a.low)+' · end '+f2(a.close)+'</div>';
   if(i===n-1&&P&&P.fut_bid!=null){s+=xRow('Future (now)','sell '+f2(P.fut_bid)+' / buy '+f2(P.fut_ask));s+=xRow('Spot (now)','sell '+f2(P.spot_bid)+' / buy '+f2(P.spot_ask))}
   bx.innerHTML=s;bx.classList.add('on');
   const w=$('chart').clientWidth,bw=bx.offsetWidth||170,pbOn=$('pbox').classList.contains('on');
@@ -440,10 +441,10 @@ const sg=v=>(v>0?'+':(v<0?'−':''))+Math.abs(v).toFixed(2);
 function boxHtml(t,A,B,o){
   const pl=(o&&o.plan)||(H&&H.plan)||{};const nm=pl.normal,mid=(A+B)/2;
   let s='<span class="x" onclick="hideBox()">✕</span><b>'+dhm(t)+' Dubai</b><br>';
-  s+='Difference: <b>'+f2(A)+'</b> when we sell / <b>'+f2(B)+'</b> when we buy<br>';
+  s+='Difference: <b style="color:var(--l)">'+f2(B)+'</b> when we buy<br><b style="color:var(--s)">'+f2(A)+'</b> when we sell<br>';
   if(nm!=null){const d=mid-nm;s+='Normal '+f2(nm)+': '+(Math.abs(d)<0.005?'right on it':sg(d)+(d>0?' above':' below'))+'<br>'}
-  if(pl.sell!=null){const d=pl.sell-A;s+='Sell line '+f2(pl.sell)+': '+(d>0?f2(d)+' to go up':'reached ('+f2(-d)+' past)')+'<br>'}
   if(pl.buy!=null){const d=B-pl.buy;s+='Buy line '+f2(pl.buy)+': '+(d>0?f2(d)+' to go down':'reached ('+f2(-d)+' past)')+'<br>'}
+  if(pl.sell!=null){const d=pl.sell-A;s+='Sell line '+f2(pl.sell)+': '+(d>0?f2(d)+' to go up':'reached ('+f2(-d)+' past)')+'<br>'}
   if(o&&o.ok){s+='Last 15 min: '+(o.chg15!=null?sg(o.chg15):'no data')+' · '+(o.move||'')+'<div class="hn">'+(o.hint||'')+'</div>'}
   else if(o)s+='<span class="mu">Not enough data for a hint here.</span>';
   else s+='<span class="mu">Working out the hint…</span>';
